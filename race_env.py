@@ -4,8 +4,9 @@ from drone import Drone
 from tracks import TRACK_A, RING_RADIUS
 
 class RaceEnv(gym.Env):
-    def __init__(self, track=TRACK_A):
+    def __init__(self, track=TRACK_A, crash_penalty = 10):
         super().__init__()
+        self.crash_penalty = crash_penalty
         self.action_space = gym.spaces.Box(-1, 1, shape=(4,), dtype=np.float32)
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, shape=(32,), dtype=np.float32)
         self.drone = Drone(motor_delay=0.07)
@@ -46,6 +47,11 @@ class RaceEnv(gym.Env):
         speed = self.np_random.uniform(0, 2)
         position = self.rings[self.next] - back * self.facing[self.next] + self.np_random.uniform(-0.2, 0.2, 3)
         roll, pitch = self.np_random.uniform(-0.2, 0.2, 2)
+        if options and options.get("race"):
+            self.next = 0
+            speed = 0
+            roll, pitch = 0, 0
+            position = self.rings[0] - 1.0 * self.facing[0] + self.np_random.uniform(-0.05, 0.05, 3)
         self.last_action = np.zeros(4)
         self.steps = 0
         self.passed = 0
@@ -81,7 +87,7 @@ class RaceEnv(gym.Env):
         upside_down = self.drone.data.body("cf2").xmat[8] < 0
         crashed = height < 0.05 or height > 3 or too_far or upside_down or hit
         if crashed:
-            reward -= 10
+            reward -= self.crash_penalty
         self.last_action = action.copy()
         out_of_time = self.steps >= 1000
         return self.get_obs(), float(reward), bool(crashed), out_of_time, {"passed": self.passed}

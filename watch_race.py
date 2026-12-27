@@ -9,7 +9,7 @@ from stable_baselines3 import PPO
 from race_env import RaceEnv
 from tracks import RING_RADIUS, TRACK_B
 
-MODEL = sys.argv[1] if len(sys.argv) > 1 else "race_a_v1"
+MODEL = sys.argv[1] if len(sys.argv) > 1 else "race_b_v2_best"
 SPEED = 1.0                 # 1 = real time, 0.5 = slow motion
 DRAW_EVERY = 3              # draw 1 of every 3 steps (33 pictures per second)
 PIECES = 16                 # short rods that make one ring
@@ -50,14 +50,14 @@ def update(scene, env):
 
 model = PPO.load(MODEL, device="cpu")
 env = RaceEnv(TRACK_B)
-obs, _ = env.reset()
+obs, _ = env.reset(options={"race": True})
 env.drone.model.geom_rgba[1] = [0, 0, 0, 0]      # hide the original, still blades
 env.drone.model.geom_matid[1] = -1
 env.drone.model.stat.extent = 6                  # push the fog back, so the far rings are visible
 
 with mujoco.viewer.launch_passive(env.drone.model, env.drone.data) as viewer:
     viewer.cam.lookat[:] = [*env.rings[:, :2].mean(axis=0), 1]
-    viewer.cam.distance, viewer.cam.elevation = 6, -35
+    viewer.cam.distance, viewer.cam.elevation = 9, -35
     with viewer.lock():
         viewer.user_scn.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = 0        # these two are slow to draw
         viewer.user_scn.flags[mujoco.mjtRndFlag.mjRND_REFLECTION] = 0
@@ -67,8 +67,8 @@ with mujoco.viewer.launch_passive(env.drone.model, env.drone.data) as viewer:
     while viewer.is_running():
         for _ in range(DRAW_EVERY):
             action, _ = model.predict(obs, deterministic=True)
-            obs, _, crashed, out_of_time, info = env.step(action)
-            if crashed or out_of_time:
+            obs, _, crashed, _, info = env.step(action)     # we ignore the 10 s time limit
+            if crashed:
                 break
         with viewer.lock():
             update(viewer.user_scn, env)
@@ -76,8 +76,8 @@ with mujoco.viewer.launch_passive(env.drone.model, env.drone.data) as viewer:
 
         next_picture = max(next_picture + DRAW_EVERY * 0.01 / SPEED, time.time() - 0.1)
         time.sleep(max(0, next_picture - time.time()))
-        if crashed or out_of_time:
-            print(f"{'CRASHED' if crashed else 'finished'} after {env.steps / 100:.1f} s, {info['passed']} rings")
+        if crashed:
+            print(f"CRASHED after {env.steps / 100:.1f} s, {info['passed']} rings")
             time.sleep(1)
-            obs, _ = env.reset()
+            obs, _ = env.reset(options={"race": True})
             next_picture = time.time()

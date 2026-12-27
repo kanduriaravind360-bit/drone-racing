@@ -6,15 +6,15 @@ from stable_baselines3 import PPO
 from tracks import TRACK_B
 from race_env import RaceEnv
 
-NAME = "race_b_v1"
-FLIGHTS = 20                # flights per model
-STEPS = 1500                # 15 s per flight
+NAME = "race_b_v2"
+FLIGHTS = 50                # flights per model
+STEPS = 3000                # 15 s per flight
 
 
 def test(model, env):
     crashes, laps = 0, []
     for i in range(FLIGHTS):
-        obs, _ = env.reset(seed=1000 + i)
+        obs, _ = env.reset(seed=1000 + i, options={"race": True})
         pass_times, passed = [], 0
         for step in range(STEPS):
             action, _ = model.predict(obs, deterministic=True)
