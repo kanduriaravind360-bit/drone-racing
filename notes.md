@@ -13,7 +13,10 @@
 - Reward: 10 x progress, +5 per ring, -10 for a crash
 - Motor delay 0.07 s, max thrust 2 x weight
 - Ring check uses the exact crossing point, not the position after the step
-- Test: 20 flights per model, up to 15 s each
+- Old test: random starts, up to 15 s
+- New test: race start (still, 1 m behind ring 1), 50 flights, up to 30 s
 
-### race_a_v1 (Track A, 4 rings, 2M steps, 27 Dec 2026)
-- Fastest good model: 2.0M steps, 4/20
+### race_a_v1 (Track A, 4 rings, 2M steps, 27 Dec 2026) - old test
+- Fastest good model: 2.0M steps, 4/20 crashed, 2.72 s laps
+- Safest: 500k steps, 0/20 crashed, 3.93 s laps
+- Learned: gets faster steadily, but
