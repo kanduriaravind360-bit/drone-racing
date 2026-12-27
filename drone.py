@@ -30,10 +30,11 @@ MODEL_FILE = Path(__file__).parent / "bitcraze_crazyflie_2" / "scene.xml"
 
 
 class Drone:
-    def __init__(self):
+    def __init__(self, motor_delay=0.0):
         # 1) Load the drone. "model" = things that never change, "data" = the current state.
         self.model = mujoco.MjModel.from_xml_path(str(MODEL_FILE))
         self.data = mujoco.MjData(self.model)
+        self.motor_delay = motor_delay
 
         body = self.model.body("cf2").id
         self.mass = self.model.body_mass[body]            # [kg]
@@ -66,8 +67,10 @@ class Drone:
         self.substeps = round(1 / (CONTROL_HZ * self.model.opt.timestep))
         self.reset()
 
-    def reset(self, position=(0, 0, 1), roll=0.0, pitch=0.0):
+    def reset(self, position=(0, 0, 1), roll=0.0, pitch=0.0, velocity=(0, 0, 0)):
         mujoco.mj_resetData(self.model, self.data)
+        self.motors = np.full(4, self.weight / 4)  # start with motors already holding its weight
+        self.data.qvel[:3] = velocity  # starting speed [m/s]
         self.data.qpos[:3] = position
         angles = np.array([roll, pitch, 0.0])
         mujoco.mju_euler2Quat(self.data.qpos[3:7], angles, "xyz")
@@ -104,13 +107,20 @@ class Drone:
 
     def rate_controller(self, wanted_rates):
         """Turning too slowly? Add torque. Turning too fast? Take some away."""
-        error = wanted_rates - self.rates                 # [rad/s]
-        return self.inertia * GAIN * error                # torque = inertia x angular acceleration
+        error = wanted_rates - self.rates  # [rad/s]
+        if self.motor_delay > 0:  # slow motors: ease off early, or it overshoots
+            turning_now = (self.motors_to_forces @ self.motors)[1:] / self.inertia
+            error = error - self.motor_delay * turning_now
+        return self.inertia * GAIN * error  # torque = inertia x angular acceleration
 
     def mix_motors(self, thrust, torque):
         """Split into 4 motors, limit each one, then see what we really get."""
         motors = self.forces_to_motors @ np.array([thrust, *torque])
-        motors = np.clip(motors, 0, self.max_motor)       # a motor can't pull, or pass its max
+        motors = np.clip(motors, 0, self.max_motor)  # a motor can't pull, or pass its max
+        if self.motor_delay > 0:  # real motors move towards the new thrust, not jump
+            share = 1 - np.exp(-self.model.opt.timestep / self.motor_delay)
+            motors = self.motors + share * (motors - self.motors)
+        self.motors = motors
         return self.motors_to_forces @ motors
 
 
