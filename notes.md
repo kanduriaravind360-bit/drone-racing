@@ -45,3 +45,48 @@
 - This could be the main reason later laps get faster
 - How to measure it: distance from the ring frame when passing, lap 1 vs lap 5
 - Not tested yet
+
+## 1 Jan 2027: the research part starts
+
+**Question:** Can a racing drone learn when to trust its memory of the wind, and when to doubt it?
+
+**Main idea:** A drone that is certain flies fast. An uncertain one flies carefully.
+Memory should make it certain again. What happens when that certainty is wrong?
+
+### Experiment 1: does knowing the wind help?
+
+**Wind:** 3 clumps per race, each 3 m wide, at random places along Track B (about 48% of the track).
+Random direction, push of 20-40% of the drone's weight. The wind stays the same for the whole race.
+
+**Drones:** both start from race_b_v2 (3.6M) and train for 2M steps, seed 0.
+- Blind: doesn't know the wind
+- Told: gets the push at 0, 0.5, 1 and 2 m ahead. It only gets what a perfect memory could know
+
+**My prediction (before the test, after seeing the training numbers):** told wins by more than 5%
+
+**Result on 50 new races, same wind for both:**
+
+| | Blind | Told |
+|---|---|---|
+| Laps in 30 s | 1.38 | 3.77 |
+| Crashed | 41/50 | 24/50 |
+| Lap time | 5.06 s | 4.72 s |
+
+**What it means:** knowing the wind helps a lot, by crashing less and flying faster.
+Only one seed, so repeat with 5 seeds for the paper.
+
+**Problem:** blind crashes after about 1.4 laps, so a memory drone wouldn't get to use its memory.
+
+### Next
+- Train blind for 10M steps. Does it need more practice, or is the wind too strong?
+- If it still crashes a lot: try from scratch, then weaker wind
+- Then add memory to the blind drone
+
+### Prediction for later
+A drone trained with changing wind may always play safe, even when the wind never moves.
+
+### Closest papers
+- Beyond Reactive Adaptation (ICRA 2026 workshop): a car remembers slippery spots. Only read the abstract so far
+- arXiv 2601.15086: replacing outdated memory, in maze games
+- arXiv 2603.19966 (GustPilot): flying through gates in wind, no memory
+- Sensors 26(16) 5250: a drone maps wind while flying, no racing
