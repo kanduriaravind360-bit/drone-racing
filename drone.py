@@ -69,6 +69,7 @@ class Drone:
 
     def reset(self, position=(0, 0, 1), roll=0.0, pitch=0.0, velocity=(0, 0, 0)):
         mujoco.mj_resetData(self.model, self.data)
+        self.wind = np.zeros(3)                           # NEW: push in x, y, z [N]
         self.motors = np.full(4, self.weight / 4)  # start with motors already holding its weight
         self.data.qvel[:3] = velocity  # starting speed [m/s]
         self.data.qpos[:3] = position
@@ -99,6 +100,8 @@ class Drone:
         else:
             thrust = self.weight * (1 + action[0] * (THRUST_TO_WEIGHT - 1))
         wanted_rates = action[1:] * MAX_RATE
+
+        self.data.body("cf2").xfrc_applied[:3] = self.wind    # NEW: push the drone
 
         for _ in range(self.substeps):
             torque = self.rate_controller(wanted_rates)
