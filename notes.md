@@ -77,16 +77,27 @@ Only one seed, so repeat with 5 seeds for the paper.
 
 **Problem:** blind crashes after about 1.4 laps, so a memory drone wouldn't get to use its memory.
 
-### Next
-- Train blind for 10M steps. Does it need more practice, or is the wind too strong?
-- If it still crashes a lot: try from scratch, then weaker wind
-- Then add memory to the blind drone
+### Experiment 1b: can blind be improved without memory?
 
-### Prediction for later
-A drone trained with changing wind may always play safe, even when the wind never moves.
+Three ways to train blind, same test (50 new races):
 
-### Closest papers
-- Beyond Reactive Adaptation (ICRA 2026 workshop): a car remembers slippery spots. Only read the abstract so far
-- arXiv 2601.15086: replacing outdated memory, in maze games
-- arXiv 2603.19966 (GustPilot): flying through gates in wind, no memory
-- Sensors 26(16) 5250: a drone maps wind while flying, no racing
+| | Crashed | Finished lap 1 | Lap time | Laps in 30 s |
+|---|---|---|---|---|
+| 2M steps | 41/50 | not measured | 5.06 s | 1.38 |
+| 10M steps (best checkpoint: 3.9M) | 40/50 | 19/50 | 4.76 s | 1.81 |
+| 2M steps, gamma 0.998 (looks 5 s ahead, not 1 s) | 40/50 | 15/50 | 5.16 s | 1.46 |
+
+- More practice didn't help
+- Looking further ahead made it slower, but not safer
+- **My conclusion:** blind doesn't lack practice, it lacks information. It can't feel the wind
+- **Possible reason (not checked yet):** it's like a P controller with no I term. It only reacts to where
+  it is now, so a steady push leaves it off to one side. `crash_check.py` can test this
+- Only one seed each
+
+### Next: the memory drone (plan)
+- action = what blind would do + a correction from memory
+- Starts from the 10M blind drone. The correction starts at zero, so at first it flies exactly like blind
+- New inputs: its x and y position, so it can remember where the wind was
+- Training races of 5 laps (25 s)
+- Expect: lap 1, it feels the push and crashes less than blind. Lap 2 onwards, it corrects before the wind arrives
+- Also train told for 10M steps, to see the best that memory could reach
